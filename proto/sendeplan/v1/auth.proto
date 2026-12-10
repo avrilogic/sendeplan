@@ -1,0 +1,115 @@
+syntax = "proto3";
+
+package sendeplan.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// Role decides what a user may do. Viewers browse the guide, watch and
+// see the recordings; admins also record and change everything.
+enum Role {
+  ROLE_UNSPECIFIED = 0;
+  ROLE_VIEWER = 1;
+  ROLE_ADMIN = 2;
+}
+
+message User {
+  string name = 1;
+  Role role = 2;
+  google.protobuf.Timestamp created = 3;
+  // Unset when the user never signed in.
+  google.protobuf.Timestamp last_login = 4;
+  // A guest is not signed in: the settings let them in as a viewer.
+  bool guest = 5;
+}
+
+// Features says what this installation can do, so the UI shows only that.
+message Features {
+  // ffmpeg is there and watching is on.
+  bool watch = 1;
+  // tvheadend is connected: recordings work.
+  bool recordings = 2;
+  string version = 3;
+}
+
+// AuthService signs in and out. Login and WhoAmI need no session.
+service AuthService {
+  // Login checks the name and password and sets the session cookie.
+  rpc Login(LoginRequest) returns (LoginResponse);
+  // Logout ends the caller's session.
+  rpc Logout(LogoutRequest) returns (LogoutResponse);
+  // WhoAmI answers unauthenticated without a session.
+  rpc WhoAmI(WhoAmIRequest) returns (WhoAmIResponse);
+  rpc ChangePassword(ChangePasswordRequest) returns (ChangePasswordResponse);
+}
+
+message LoginRequest {
+  string name = 1;
+  string password = 2;
+}
+
+message LoginResponse {
+  User user = 1;
+}
+
+message LogoutRequest {}
+
+message LogoutResponse {}
+
+message WhoAmIRequest {}
+
+message WhoAmIResponse {
+  User user = 1;
+  Features features = 2;
+}
+
+message ChangePasswordRequest {
+  string current_password = 1;
+  string new_password = 2;
+}
+
+message ChangePasswordResponse {}
+
+// UserService manages the users. Admins only.
+service UserService {
+  rpc ListUsers(ListUsersRequest) returns (ListUsersResponse);
+  rpc CreateUser(CreateUserRequest) returns (CreateUserResponse);
+  // UpdateUser sets the role, the password, or both. A new password ends
+  // the user's sessions.
+  rpc UpdateUser(UpdateUserRequest) returns (UpdateUserResponse);
+  // DeleteUser refuses to delete the last admin.
+  rpc DeleteUser(DeleteUserRequest) returns (DeleteUserResponse);
+}
+
+message ListUsersRequest {}
+
+message ListUsersResponse {
+  repeated User users = 1;
+}
+
+message CreateUserRequest {
+  string name = 1;
+  string password = 2;
+  Role role = 3;
+}
+
+message CreateUserResponse {
+  User user = 1;
+}
+
+message UpdateUserRequest {
+  string name = 1;
+  // ROLE_UNSPECIFIED keeps the role.
+  Role role = 2;
+  // Empty keeps the password.
+  string password = 3;
+}
+
+message UpdateUserResponse {
+  User user = 1;
+}
+
+message DeleteUserRequest {
+  string name = 1;
+}
+
+message DeleteUserResponse {}

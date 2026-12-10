@@ -1,0 +1,22 @@
+# Generated code is committed: building the binary or the UI needs no buf.
+# `make gen` reruns this. The plugins are local:
+#   go install google.golang.org/protobuf/cmd/protoc-gen-go@latest
+#   go install connectrpc.com/connect/cmd/protoc-gen-connect-go@latest
+#   protoc-gen-es comes from web/node_modules (npm ci in web/).
+version: v2
+managed:
+  enabled: true
+  override:
+    - file_option: go_package_prefix
+      value: github.com/avrilogic/sendeplan/gen
+plugins:
+  - local: protoc-gen-go
+    out: gen
+    opt: paths=source_relative
+  - local: protoc-gen-connect-go
+    out: gen
+    opt: paths=source_relative
+  - local: web/node_modules/.bin/protoc-gen-es
+    out: web/src/lib/gen
+    opt: target=ts
+    include_imports: true

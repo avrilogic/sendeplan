@@ -1,0 +1,209 @@
+syntax = "proto3";
+
+package sendeplan.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// Stream is one multicast stream of a channel.
+message Stream {
+  string name = 1;
+  // rtp://source@group:port
+  string url = 2;
+  bool hd = 3;
+  bool encrypted = 4;
+  int32 bitrate_kbps = 5;
+}
+
+// LineupChannel is a channel of the Telekom line-up as the admin sees it.
+message LineupChannel {
+  string id = 1;
+  int32 number = 2;
+  string name = 3;
+  string logo = 4;
+  // In the guide, the playlist and the XMLTV file.
+  bool enabled = 5;
+  repeated Stream streams = 6;
+  // Broadcasts in the guide now.
+  int32 programmes = 7;
+  // The tvheadend channel it is paired with, "" if none.
+  string tvheadend_channel = 8;
+  // Why the last fetch of its broadcasts failed.
+  string error = 9;
+}
+
+// ChannelAdminService chooses the channels of the guide. Admins only.
+service ChannelAdminService {
+  // ListLineup lists the whole Telekom line-up.
+  rpc ListLineup(ListLineupRequest) returns (ListLineupResponse);
+  // SetEnabled switches channels on or off; the guide fetches the ones
+  // switched on soon after.
+  rpc SetEnabled(SetEnabledRequest) returns (SetEnabledResponse);
+}
+
+message ListLineupRequest {}
+
+message ListLineupResponse {
+  repeated LineupChannel channels = 1;
+}
+
+message SetEnabledRequest {
+  repeated string ids = 1;
+  bool enabled = 2;
+}
+
+message SetEnabledResponse {}
+
+message TvheadendSettings {
+  // http://host:9981; empty: no tvheadend.
+  string url = 1;
+  string username = 2;
+  // Write only: empty in answers, and empty in an update keeps it.
+  string password = 3;
+  bool password_set = 4;
+  // The socket of tvheadend's "External: XMLTV" grabber as seen from
+  // here, e.g. /var/lib/tvheadend/epggrab/xmltv.sock; empty: the guide is
+  // not handed over (tvheadend can fetch /guide.xml itself).
+  string xmltv_socket = 5;
+  // Let tvheadend take the channel logos from the guide.
+  bool logos = 6;
+}
+
+message Settings {
+  // How many days ahead the guide reaches, 1 to 21.
+  int32 guide_days = 1;
+  // Hours between fetches, 1 to 48.
+  int32 refresh_hours = 2;
+  TvheadendSettings tvheadend = 3;
+  // Streams watched in the browser at once; 0 switches watching off.
+  int32 live_max = 4;
+  // Networks that may read the feeds (guide.xml, playlist.m3u, the TS
+  // streams) without the feed key, e.g. 127.0.0.0/8 or 192.168.1.0/24.
+  repeated string feed_networks = 5;
+  // The key that opens the feeds from anywhere (?key=). Read only.
+  string feed_key = 6;
+  // Who may use the guide without signing in, as a viewer.
+  GuestAccess guest_access = 7;
+  // With GUEST_ACCESS_NETWORKS: the networks, e.g. 192.168.1.0/24.
+  repeated string guest_networks = 8;
+  // Reverse proxies in front of sendeplan: for requests from these, the
+  // client's address comes from X-Forwarded-For. It decides guest access,
+  // feed access and the sign-in limit.
+  repeated string trusted_proxies = 9;
+}
+
+enum GuestAccess {
+  // Treated as off.
+  GUEST_ACCESS_UNSPECIFIED = 0;
+  // Everyone signs in.
+  GUEST_ACCESS_OFF = 1;
+  // Clients in guest_networks may use the guide without signing in.
+  GUEST_ACCESS_NETWORKS = 2;
+  // Everyone may.
+  GUEST_ACCESS_ALL = 3;
+}
+
+// SettingsService reads and changes the settings. Admins only.
+service SettingsService {
+  rpc GetSettings(GetSettingsRequest) returns (GetSettingsResponse);
+  rpc UpdateSettings(UpdateSettingsRequest) returns (UpdateSettingsResponse);
+  // TestTvheadend tries the given connection without saving it; an empty
+  // password uses the saved one.
+  rpc TestTvheadend(TestTvheadendRequest) returns (TestTvheadendResponse);
+  // RotateFeedKey makes a new feed key; the old one stops working.
+  rpc RotateFeedKey(RotateFeedKeyRequest) returns (RotateFeedKeyResponse);
+}
+
+message GetSettingsRequest {}
+
+message GetSettingsResponse {
+  Settings settings = 1;
+  // The caller's address as sendeplan sees it, to check the networks and
+  // the proxies against.
+  string client_address = 2;
+}
+
+message UpdateSettingsRequest {
+  Settings settings = 1;
+}
+
+message UpdateSettingsResponse {
+  Settings settings = 1;
+}
+
+message TestTvheadendRequest {
+  TvheadendSettings tvheadend = 1;
+}
+
+message TestTvheadendResponse {
+  // Channels tvheadend has.
+  int32 channels = 1;
+  // Of those, the ones paired with a channel of the line-up.
+  int32 paired = 2;
+  // The External: XMLTV grabber's socket as tvheadend reports it.
+  string xmltv_socket = 3;
+}
+
+message RotateFeedKeyRequest {}
+
+message RotateFeedKeyResponse {
+  string feed_key = 1;
+}
+
+// Run is one fetch of the guide.
+message Run {
+  google.protobuf.Timestamp start = 1;
+  google.protobuf.Timestamp end = 2;
+  // start, schedule, manual or settings
+  string trigger = 3;
+  string error = 4;
+  int32 channels = 5;
+  int32 programmes = 6;
+  // Channels whose broadcasts could not be fetched.
+  int32 failed = 7;
+  // The guide reached tvheadend.
+  bool pushed = 8;
+}
+
+// Viewer is a stream open now.
+message Viewer {
+  string channel = 1;
+  string user = 2;
+  // mp4, hls or ts
+  string kind = 3;
+  google.protobuf.Timestamp since = 4;
+  int64 bytes = 5;
+}
+
+message Status {
+  string version = 1;
+  // What runs now, "" when idle.
+  string running = 2;
+  google.protobuf.Timestamp next_run = 3;
+  // Newest first.
+  repeated Run runs = 4;
+  int32 channels = 5;
+  int32 programmes = 6;
+  google.protobuf.Timestamp guide_from = 7;
+  google.protobuf.Timestamp guide_to = 8;
+  bool ffmpeg = 9;
+  repeated Viewer viewers = 10;
+  // Of tvheadend: "" when not set up, else "ok" or the error.
+  string tvheadend = 11;
+  string feed_key = 12;
+}
+
+// SystemService shows the state and starts a fetch. Admins only.
+service SystemService {
+  rpc GetStatus(GetStatusRequest) returns (GetStatusResponse);
+  rpc RefreshGuide(RefreshGuideRequest) returns (RefreshGuideResponse);
+}
+
+message GetStatusRequest {}
+
+message GetStatusResponse {
+  Status status = 1;
+}
+
+message RefreshGuideRequest {}
+
+message RefreshGuideResponse {}

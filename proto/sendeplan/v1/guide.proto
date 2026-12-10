@@ -1,0 +1,196 @@
+syntax = "proto3";
+
+package sendeplan.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// Channel is a channel of the guide: one the admin switched on.
+message Channel {
+  // The Telekom's content id, also the XMLTV channel id.
+  string id = 1;
+  // The position in the Telekom line-up.
+  int32 number = 2;
+  string name = 3;
+  // URL of the logo on Telekom's image server.
+  string logo = 4;
+  // There is an unencrypted stream and watching is on.
+  bool watchable = 5;
+  // The stream watched is HD.
+  bool hd = 6;
+  // tvheadend has the channel, so its broadcasts can be recorded.
+  bool recordable = 7;
+}
+
+enum RecordingState {
+  RECORDING_STATE_UNSPECIFIED = 0;
+  RECORDING_STATE_SCHEDULED = 1;
+  RECORDING_STATE_RECORDING = 2;
+}
+
+// Programme is one broadcast. Lists carry the short form (no description,
+// no cast); GetProgramme carries everything.
+message Programme {
+  string id = 1;
+  string channel_id = 2;
+  string title = 3;
+  string subtitle = 4;
+  google.protobuf.Timestamp start = 5;
+  google.protobuf.Timestamp stop = 6;
+  repeated string genres = 7;
+  // URL of the still on Telekom's image server.
+  string image = 8;
+  RecordingState recording = 9;
+  // In search hits the first sentences, in GetProgramme all of it.
+  string description = 10;
+  int32 season = 11;
+  int32 episode = 12;
+  repeated string actors = 13;
+  repeated string directors = 14;
+  repeated string producers = 15;
+  repeated string writers = 16;
+  string country = 17;
+  int32 year = 18;
+  bool rerun = 19;
+  bool live = 20;
+}
+
+// GuideService reads the guide. Viewers and admins.
+service GuideService {
+  // ListChannels lists the channels of the guide in line-up order.
+  rpc ListChannels(ListChannelsRequest) returns (ListChannelsResponse);
+  // Now is what runs at a time on every channel, and what follows.
+  rpc Now(NowRequest) returns (NowResponse);
+  // Grid is every channel's broadcasts in a span of at most two days.
+  rpc Grid(GridRequest) returns (GridResponse);
+  // ChannelGuide is one channel's broadcasts in a span.
+  rpc ChannelGuide(ChannelGuideRequest) returns (ChannelGuideResponse);
+  // Search finds upcoming broadcasts by title, subtitle and, if asked,
+  // description, optionally of one genre.
+  rpc Search(SearchRequest) returns (SearchResponse);
+  // GetProgramme is one broadcast with everything known about it.
+  rpc GetProgramme(GetProgrammeRequest) returns (GetProgrammeResponse);
+}
+
+message ListChannelsRequest {}
+
+message ListChannelsResponse {
+  repeated Channel channels = 1;
+  // When the guide was fetched; unset before the first fetch.
+  google.protobuf.Timestamp fetched = 2;
+}
+
+message NowRequest {
+  // Unset: now.
+  google.protobuf.Timestamp at = 1;
+}
+
+message NowEntry {
+  string channel_id = 1;
+  Programme current = 2;
+  Programme next = 3;
+}
+
+message NowResponse {
+  google.protobuf.Timestamp at = 1;
+  repeated NowEntry entries = 2;
+}
+
+message GridRequest {
+  google.protobuf.Timestamp from = 1;
+  google.protobuf.Timestamp to = 2;
+}
+
+message GridRow {
+  string channel_id = 1;
+  repeated Programme programmes = 2;
+}
+
+message GridResponse {
+  repeated GridRow rows = 1;
+}
+
+message ChannelGuideRequest {
+  string channel_id = 1;
+  google.protobuf.Timestamp from = 2;
+  google.protobuf.Timestamp to = 3;
+}
+
+message ChannelGuideResponse {
+  repeated Programme programmes = 1;
+}
+
+message SearchRequest {
+  string query = 1;
+  string genre = 2;
+  bool descriptions = 3;
+  // At most this many hits; 0 means 200.
+  int32 limit = 4;
+}
+
+message GenreCount {
+  string genre = 1;
+  int32 count = 2;
+}
+
+message SearchResponse {
+  repeated Programme hits = 1;
+  // More broadcasts matched than limit.
+  bool truncated = 2;
+  // The genres of the upcoming broadcasts, for the filter.
+  repeated GenreCount genres = 3;
+}
+
+message GetProgrammeRequest {
+  string channel_id = 1;
+  string id = 2;
+}
+
+message GetProgrammeResponse {
+  Programme programme = 1;
+  // Other broadcasts of the same title, upcoming first.
+  repeated Programme other_dates = 2;
+}
+
+message Recording {
+  string id = 1;
+  // The guide's channel, "" when the channel is not in the guide.
+  string channel_id = 2;
+  string channel_name = 3;
+  string title = 4;
+  string subtitle = 5;
+  google.protobuf.Timestamp start = 6;
+  google.protobuf.Timestamp stop = 7;
+  RecordingState state = 8;
+  // The guide's broadcast, "" when none starts then.
+  string programme_id = 9;
+}
+
+// RecordingService schedules recordings in tvheadend. Listing is for
+// everyone, changing for admins.
+service RecordingService {
+  // ListRecordings lists the scheduled and running recordings.
+  rpc ListRecordings(ListRecordingsRequest) returns (ListRecordingsResponse);
+  // Record schedules a broadcast of the guide.
+  rpc Record(RecordRequest) returns (RecordResponse);
+  // RemoveRecording cancels a scheduled one or stops a running one.
+  rpc RemoveRecording(RemoveRecordingRequest) returns (RemoveRecordingResponse);
+}
+
+message ListRecordingsRequest {}
+
+message ListRecordingsResponse {
+  repeated Recording recordings = 1;
+}
+
+message RecordRequest {
+  string channel_id = 1;
+  string programme_id = 2;
+}
+
+message RecordResponse {}
+
+message RemoveRecordingRequest {
+  string id = 1;
+}
+
+message RemoveRecordingResponse {}
