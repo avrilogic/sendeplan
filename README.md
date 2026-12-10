@@ -31,7 +31,8 @@ container), no account, no cloud.
 
 The schedule, a broadcast, the player and the small player that goes on
 while you browse; the [tour](docs/tour.md) shows every page. The UI speaks
-English and German (here: German).
+English and German (here: German). How it works inside, with diagrams:
+[architecture](docs/architecture.md).
 
 <table>
   <tr>
@@ -60,12 +61,13 @@ English and German (here: German).
 
 ## Run it
 
-With Docker (see [compose.example.yml](compose.example.yml)):
+With Docker (see [compose.example.yml](compose.example.yml)); the image is
+for amd64, arm64 and armv7:
 
 ```sh
 docker run -d --name sendeplan --network host \
   -e SENDEPLAN_ADMIN_PASSWORD=change-me-please \
-  -v sendeplan:/data sendeplan:latest
+  -v sendeplan:/data ghcr.io/avrilogic/sendeplan:latest
 ```
 
 Host networking is needed for the multicast; a bridged container gets none.
@@ -73,7 +75,10 @@ Open `http://<host>:8080` and sign in as `admin`. Without
 `SENDEPLAN_ADMIN_PASSWORD` the first start makes a random password and logs
 it.
 
-Without Docker: `make build` (needs Go and Node), then `bin/sendeplan`.
+Without Docker: a binary for Linux (amd64, arm64, armv7) from the
+[releases](https://github.com/avrilogic/sendeplan/releases), with the UI
+inside; ffmpeg from the system for watching in the browser. Or build it:
+`make build` (needs Go and Node), then `bin/sendeplan`.
 
 | Variable | Default | |
 | --- | --- | --- |
@@ -127,7 +132,12 @@ make gen                 # after changing proto/
 ```
 
 Go, ConnectRPC (`proto/`), SQLite; the UI is SvelteKit 3 with Svelte 5 and
-shadcn-svelte, built static and embedded in the binary.
+shadcn-svelte, built static and embedded in the binary. How the parts fit
+together: [docs/architecture.md](docs/architecture.md).
+
+CI runs `make check` on every push and pull request. A tag `v*` makes a
+release: `make dist` builds the archives, and the image goes to
+`ghcr.io/avrilogic/sendeplan` (tags `1.2.3`, `1.2`, `latest`).
 
 ## License
 

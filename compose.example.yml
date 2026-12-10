@@ -2,7 +2,7 @@
 # `docker compose up -d`, open http://<host>:8080 and sign in as admin.
 services:
   sendeplan:
-    image: sendeplan:latest # or build: .
+    image: ghcr.io/avrilogic/sendeplan:latest # or build: .
     # Host networking: the streams are multicast from the Telekom's
     # network, which a bridged container does not get.
     network_mode: host

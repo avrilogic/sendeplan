@@ -2,7 +2,7 @@ VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 BIN     := bin/sendeplan
 LDFLAGS := -s -w -X main.version=$(VERSION)
 
-.PHONY: build web gen check test dev image
+.PHONY: build web gen check test dev image dist
 
 # The binary with the UI inside.
 build: web
@@ -33,3 +33,21 @@ dev:
 
 image:
 	docker build --build-arg VERSION=$(VERSION) -t sendeplan:$(VERSION) .
+
+# Release archives in dist/: the binary with the UI for Linux on amd64,
+# arm64 and armv7 (a Raspberry Pi, most NAS), README and LICENSE, and the
+# checksums. The release workflow runs this for a tag.
+DIST_TARGETS := linux/amd64 linux/arm64 linux/arm/7
+dist: web
+	rm -rf dist && mkdir dist
+	set -e; for t in $(DIST_TARGETS); do \
+	  os=$${t%%/*}; rest=$${t#*/}; arch=$${rest%%/*}; arm=; \
+	  if [ "$$arch" = arm ]; then arm=$${rest#*/}; fi; \
+	  name=sendeplan_$(VERSION:v%=%)_$${os}_$${arch}$${arm:+v$$arm}; \
+	  mkdir dist/$$name; \
+	  CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch GOARM=$$arm go build -tags webui -trimpath \
+	    -ldflags "$(LDFLAGS)" -o dist/$$name/sendeplan ./cmd/sendeplan; \
+	  cp LICENSE README.md dist/$$name/; \
+	  tar -C dist -czf dist/$$name.tar.gz $$name; rm -r dist/$$name; \
+	done
+	cd dist && sha256sum *.tar.gz > checksums.txt
